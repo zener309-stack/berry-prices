@@ -46,6 +46,13 @@ footer{margin-top:28px;color:var(--color-fg-muted);font-size:13px}
 .bp th{color:var(--color-fg-muted);font-weight:var(--cds-font-weight-medium);white-space:nowrap}
 .bp tbody tr:hover{background:var(--color-bg)}
 .bp td.n,.bp th.n{text-align:right}
+.bp .stbtn{all:unset;cursor:pointer;border-radius:6px}.bp .stbtn:hover .sn,.bp .stbtn:focus-visible .sn{text-decoration:underline}.bp .stbtn:focus-visible{outline:2px solid var(--c0,#3b7dd8);outline-offset:2px}
+.bp tr.sel td{background:color-mix(in srgb,#3b7dd8 9%,var(--color-panel))}.bp #sttable tr.sel td:first-child{background:color-mix(in srgb,#3b7dd8 9%,var(--color-panel))}
+.bp .pkwrap{margin-top:16px;padding-top:14px;border-top:1px dashed var(--color-border-line)}
+.bp .pkh{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0;font-size:16px;font-weight:600}
+.bp .pkx{font:inherit;font-size:13px;padding:5px 12px;border-radius:999px;border:1px solid var(--color-border-line);background:var(--color-panel);color:var(--color-fg);cursor:pointer}.bp .pkx:hover{background:var(--color-bg)}
+.bp table.pk td.nil{color:var(--color-fg-muted)}.bp table.pk .cnt{display:block;font-size:11px;color:var(--color-fg-muted)}.bp table.pk td.oth{color:var(--color-fg-muted);max-width:320px}
+.bp .pkhint{margin:12px 0 0}
 .bp .sn{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}.bp .lg{width:22px;height:22px;border-radius:6px;flex:none;object-fit:contain;background:#fff;box-shadow:0 0 0 1px var(--color-border-line)}.bp .lg.ini{display:inline-grid;place-items:center;font-size:10px;font-weight:600;color:var(--color-fg-muted);background:var(--color-bg)}
 .bp th[data-sort]{cursor:pointer;user-select:none}.bp th[data-sort]:hover{color:var(--color-fg)}.bp th[data-sort]::after{content:" \2195";opacity:.4;font-size:11px}.bp th[aria-sort=descending]::after{content:" \25BC";opacity:1}.bp th[aria-sort=ascending]::after{content:" \25B2";opacity:1}.bp th[aria-sort]:not([aria-sort=none]){color:var(--color-fg)}
 .bp #sttable th:first-child,.bp #sttable td:first-child{position:sticky;left:0;background:var(--color-panel);z-index:1;white-space:nowrap}.bp #sttable thead tr:first-child th{text-align:center;border-bottom:0;color:var(--color-fg)}.bp #sttable td.l{max-width:220px;white-space:normal;color:var(--color-fg-muted)}
@@ -77,7 +84,7 @@ footer{margin-top:28px;color:var(--color-fg-muted);font-size:13px}
   <section class="card"><div class="head"><h2>Fresh vs frozen</h2><div class="legend"><span><span class="sw" style="background:var(--c0)"></span>Fresh</span><span><span class="sw" style="background:var(--c1)"></span>Frozen</span></div></div><div class="chart" id="bars"></div></section>
   <section class="card"><div class="head"><h2>Daily trend</h2><select id="trendform"><option>Fresh</option><option>Frozen</option></select></div><div class="chart" id="trend"></div></section>
   <section class="card"><div class="head"><h2>Local vs imported</h2><span class="sub">EGP per kg</span></div><div class="tw"><table><thead><tr><th data-sort="type">Berry</th><th data-sort="form">Form</th><th class="n" data-sort="avg">Average (EGP/kg)</th><th class="n" data-sort="local_avg">Local (EGP/kg)</th><th class="n" data-sort="imported_avg">Imported (EGP/kg)</th><th class="n" data-sort="unknown_n">Origin not stated</th><th class="n" data-sort="n">Listings</th></tr></thead><tbody id="avgrows" data-t="avg"></tbody></table></div></section>
-  <section class="card"><div class="head"><h2>By supermarket</h2><select id="stform"><option>Fresh</option><option>Frozen</option></select></div><div class="tw"><table id="sttable"><thead id="sthead"></thead><tbody id="strows" data-t="st"></tbody></table></div></section>
+  <section class="card"><div class="head"><h2>By supermarket</h2><select id="stform"><option>Fresh</option><option>Frozen</option></select></div><div class="tw"><table id="sttable"><thead id="sthead"></thead><tbody id="strows" data-t="st"></tbody></table></div><div class="pkwrap" id="packs"></div></section>
   <section class="card"><div class="head"><h2>Every listing</h2><div class="filters"><select id="f-type"></select><select id="f-form"><option value="">Fresh and frozen</option><option>Fresh</option><option>Frozen</option></select><select id="f-store"></select></div></div>
     <div class="tw"><table><thead><tr><th data-sort="store">Supermarket</th><th data-sort="brand">Brand</th><th data-sort="name">Product</th><th data-sort="form">Form</th><th data-sort="origin">Origin</th><th data-sort="grams">Pack</th><th class="n" data-sort="price">Price (EGP)</th><th class="n" data-sort="per_kg">Price per kg (EGP)</th></tr></thead><tbody id="rows" data-t="rows"></tbody></table></div></section>
   <details><summary>Sources and method</summary><ul>
@@ -222,16 +229,57 @@ function drawStores() {
   document.getElementById('sthead').replaceChildren(h1, h2);
   const tb = document.getElementById('strows'); markSorted(tb);
   const get = (r, c) => { if (c === 'store') return r.store; const [t, k] = c.split('|'); return r[t] ? r[t][k] : null; };
-  tb.replaceChildren(...sortBy(rows.sort((a, b) => a.store.localeCompare(b.store)), 'st', get).map((r) => { const tr = document.createElement('tr'); storeCell(tr.insertCell(), r.store);
+  tb.replaceChildren(...sortBy(rows.sort((a, b) => a.store.localeCompare(b.store)), 'st', get).map((r) => { const tr = document.createElement('tr'); if (r.store === PACK.store) tr.className = 'sel'; const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'stbtn'; bt.onclick = () => { PACK.store = PACK.store === r.store ? '' : r.store; drawStores(); drawPacks(); if (PACK.store) document.getElementById('packs').scrollIntoView({behavior: 'smooth', block: 'nearest'}); }; storeCell(bt, r.store); tr.insertCell().append(bt);
     types.forEach((t) => ST_COLS.forEach(([k, , num]) => { const td = tr.insertCell(); const v = r[t] && r[t][k];
       if (num) { td.className = 'n'; td.textContent = egp(v); }
       else { td.className = 'l'; if (v) { const a = document.createElement('a'); a.href = r[t][k === 'minl' ? 'minu' : 'maxu']; a.target = '_blank'; a.rel = 'noopener'; a.textContent = v; td.append(a); } else td.textContent = '—'; } }));
     return tr; }));
 }
 DRAW.st = drawStores;
-document.getElementById('stform').addEventListener('change', drawStores);
+const STD = {Fresh: [125, 250, 500, 750, 1000], Frozen: [350, 400, 500, 1000]};
+const gLabel = (g) => (g >= 1000 ? (g / 1000) + ' kg' : g + ' g');
+const fmtP = (v) => d3.format(',')(Math.round(v * 100) / 100);
+const packPanel = (el, st, form, rs, mark, onClose) => {
+  el.replaceChildren();
+  if (!st) { const p = document.createElement('p'); p.className = 'sub pkhint'; p.textContent = 'Click a supermarket to see its prices by pack size.'; el.append(p); return; }
+  const head = document.createElement('div'); head.className = 'head pkhead';
+  const h = document.createElement('h3'); h.className = 'pkh'; storeCell(h, st); const sub = document.createElement('span'); sub.className = 'sub'; sub.textContent = form + ' berries, price per pack (EGP)'; h.append(sub);
+  const x = document.createElement('button'); x.className = 'pkx'; x.type = 'button'; x.textContent = 'Close'; x.onclick = onClose;
+  head.append(h, x); el.append(head);
+  if (!rs.length) { const p = document.createElement('p'); p.className = 'sub'; p.textContent = 'No in-stock ' + form.toLowerCase() + ' berries with a known pack size here.'; el.append(p); return; }
+  const sizes = STD[form];
+  const types = [...new Set(rs.map((r) => r.type))].sort();
+  const other = rs.filter((r) => !sizes.includes(r.g));
+  const tw = document.createElement('div'); tw.className = 'tw'; const t = document.createElement('table'); t.className = 'pk'; tw.append(t); el.append(tw);
+  const hr = t.createTHead().insertRow(); const h0 = document.createElement('th'); h0.textContent = 'Berry'; hr.append(h0);
+  sizes.forEach((g) => { const th = document.createElement('th'); th.className = 'n'; th.textContent = gLabel(g) + ' (EGP)'; hr.append(th); });
+  if (other.length) { const th = document.createElement('th'); th.textContent = 'Other sizes (EGP)'; hr.append(th); }
+  const tb = t.createTBody();
+  types.forEach((ty) => {
+    const tr = tb.insertRow(); tr.insertCell().textContent = ty;
+    sizes.forEach((g) => {
+      const td = tr.insertCell(); td.className = 'n';
+      const m = rs.filter((r) => r.type === ty && r.g === g).sort((a, b) => a.p - b.p);
+      if (!m.length) { td.textContent = '—'; td.classList.add('nil'); return; }
+      td.title = m.map((r) => r.label + ': EGP ' + fmtP(r.p)).join('\n');
+      if (m.length === 1) { td.append('EGP ', mark(m[0], fmtP(m[0].p))); }
+      else { td.append('EGP ', mark(m[0], fmtP(m[0].p)), '–', mark(m[m.length - 1], fmtP(m[m.length - 1].p))); const c = document.createElement('span'); c.className = 'cnt'; c.textContent = m.length + ' options'; td.append(c); }
+    });
+    if (other.length) {
+      const td = tr.insertCell(); td.className = 'oth';
+      const m = other.filter((r) => r.type === ty).sort((a, b) => a.g - b.g || a.p - b.p);
+      if (!m.length) { td.textContent = '—'; td.classList.add('nil'); }
+      m.forEach((r, i) => { if (i) td.append(', '); const s = document.createElement('span'); s.title = r.label; s.append(gLabel(r.g) + ' ', mark(r, fmtP(r.p))); td.append(s); });
+    }
+  });
+};
+const PACK = {store: ''};
+function drawPacks() { const form = document.getElementById('stform').value;
+  const rs = LISTINGS.filter((r) => r.store === PACK.store && r.form === form && r.in_stock && r.grams).map((r) => ({...r, g: Math.round(r.grams), p: r.price, label: r.name + (r.brand && !r.brand.startsWith('Unbranded') && !r.name.includes(r.brand) ? ' (' + r.brand + ')' : '')}));
+  packPanel(document.getElementById('packs'), PACK.store, form, rs, (r, txt) => txt, () => { PACK.store = ''; drawStores(); drawPacks(); }); }
+document.getElementById('stform').addEventListener('change', () => { drawStores(); drawPacks(); });
 ['f-type', 'f-form', 'f-store'].forEach((id) => document.getElementById(id).addEventListener('change', drawRows));
 document.getElementById('trendform').addEventListener('change', drawTrend);
-drawBars(); drawTrend(); DRAW.avg(); drawStores(); drawRows();
+drawBars(); drawTrend(); DRAW.avg(); drawStores(); drawPacks(); drawRows();
 let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { drawBars(); drawTrend(); }, 150); });
 </script></body></html>
