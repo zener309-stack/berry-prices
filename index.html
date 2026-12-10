@@ -48,7 +48,7 @@ footer{margin-top:28px;color:var(--color-fg-muted);font-size:13px}
 .bp td.n,.bp th.n{text-align:right}
 .bp .stbtn{all:unset;cursor:pointer;border-radius:6px}.bp .stbtn:hover .sn,.bp .stbtn:focus-visible .sn{text-decoration:underline}.bp .stbtn:focus-visible{outline:2px solid var(--c0,#3b7dd8);outline-offset:2px}
 .bp tr.sel td{background:color-mix(in srgb,#3b7dd8 9%,var(--color-panel))}.bp #sttable tr.sel td:first-child{background:color-mix(in srgb,#3b7dd8 9%,var(--color-panel))}
-.bp .pkwrap{margin-top:16px;padding-top:14px;border-top:1px dashed var(--color-border-line)}
+.bp #sttable td.pkcell{position:static;padding:0;background:var(--color-bg);white-space:normal;border-bottom:2px solid color-mix(in srgb,#3b7dd8 35%,transparent)}.bp .pkin{position:sticky;left:0;box-sizing:border-box;padding:14px 16px 16px;animation:bp-open .25s ease-out}.bp #sttable .pkin td,.bp #sttable .pkin th{background:transparent;position:static;text-align:left;border-bottom:1px solid var(--color-border-line)}.bp #sttable .pkin th{color:var(--color-fg-muted)}.bp #sttable .pkin .n{text-align:right}.bp .pkin table.pk{width:auto;min-width:min(100%,640px)}@keyframes bp-open{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}.bp .stbtn .sn::after{content:" \25BE";color:var(--color-fg-muted);font-size:11px}.bp tr.sel .stbtn .sn::after{content:" \25B4"}
 .bp .pkh{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0;font-size:16px;font-weight:600}
 .bp .pkx{font:inherit;font-size:13px;padding:5px 12px;border-radius:999px;border:1px solid var(--color-border-line);background:var(--color-panel);color:var(--color-fg);cursor:pointer}.bp .pkx:hover{background:var(--color-bg)}
 .bp table.pk td.nil{color:var(--color-fg-muted)}.bp table.pk .cnt{display:block;font-size:11px;color:var(--color-fg-muted)}.bp table.pk td.oth{color:var(--color-fg-muted);max-width:320px}
@@ -84,7 +84,7 @@ footer{margin-top:28px;color:var(--color-fg-muted);font-size:13px}
   <section class="card"><div class="head"><h2>Fresh vs frozen</h2><div class="legend"><span><span class="sw" style="background:var(--c0)"></span>Fresh</span><span><span class="sw" style="background:var(--c1)"></span>Frozen</span></div></div><div class="chart" id="bars"></div></section>
   <section class="card"><div class="head"><h2>Daily trend</h2><select id="trendform"><option>Fresh</option><option>Frozen</option></select></div><div class="chart" id="trend"></div></section>
   <section class="card"><div class="head"><h2>Local vs imported</h2><span class="sub">EGP per kg</span></div><div class="tw"><table><thead><tr><th data-sort="type">Berry</th><th data-sort="form">Form</th><th class="n" data-sort="avg">Average (EGP/kg)</th><th class="n" data-sort="local_avg">Local (EGP/kg)</th><th class="n" data-sort="imported_avg">Imported (EGP/kg)</th><th class="n" data-sort="unknown_n">Origin not stated</th><th class="n" data-sort="n">Listings</th></tr></thead><tbody id="avgrows" data-t="avg"></tbody></table></div></section>
-  <section class="card"><div class="head"><h2>By supermarket</h2><select id="stform"><option>Fresh</option><option>Frozen</option></select></div><div class="tw"><table id="sttable"><thead id="sthead"></thead><tbody id="strows" data-t="st"></tbody></table></div><div class="pkwrap" id="packs"></div></section>
+  <section class="card"><div class="head"><div><h2>By supermarket</h2><span class="sub">Click a supermarket to see its prices by pack size</span></div><select id="stform"><option>Fresh</option><option>Frozen</option></select></div><div class="tw"><table id="sttable"><thead id="sthead"></thead><tbody id="strows" data-t="st"></tbody></table></div></section>
   <section class="card"><div class="head"><h2>Every listing</h2><div class="filters"><select id="f-type"></select><select id="f-form"><option value="">Fresh and frozen</option><option>Fresh</option><option>Frozen</option></select><select id="f-store"></select></div></div>
     <div class="tw"><table><thead><tr><th data-sort="store">Supermarket</th><th data-sort="brand">Brand</th><th data-sort="name">Product</th><th data-sort="form">Form</th><th data-sort="origin">Origin</th><th data-sort="grams">Pack</th><th class="n" data-sort="price">Price (EGP)</th><th class="n" data-sort="per_kg">Price per kg (EGP)</th></tr></thead><tbody id="rows" data-t="rows"></tbody></table></div></section>
   <details><summary>Sources and method</summary><ul>
@@ -229,11 +229,14 @@ function drawStores() {
   document.getElementById('sthead').replaceChildren(h1, h2);
   const tb = document.getElementById('strows'); markSorted(tb);
   const get = (r, c) => { if (c === 'store') return r.store; const [t, k] = c.split('|'); return r[t] ? r[t][k] : null; };
-  tb.replaceChildren(...sortBy(rows.sort((a, b) => a.store.localeCompare(b.store)), 'st', get).map((r) => { const tr = document.createElement('tr'); if (r.store === PACK.store) tr.className = 'sel'; const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'stbtn'; bt.onclick = () => { PACK.store = PACK.store === r.store ? '' : r.store; drawStores(); drawPacks(); if (PACK.store) document.getElementById('packs').scrollIntoView({behavior: 'smooth', block: 'nearest'}); }; storeCell(bt, r.store); tr.insertCell().append(bt);
+  tb.replaceChildren(...sortBy(rows.sort((a, b) => a.store.localeCompare(b.store)), 'st', get).flatMap((r) => { const tr = document.createElement('tr'); if (r.store === PACK.store) tr.className = 'sel'; const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'stbtn'; bt.onclick = () => { PACK.store = PACK.store === r.store ? '' : r.store; drawStores(); drawPacks(); if (PACK.store) document.getElementById('packs').scrollIntoView({behavior: 'smooth', block: 'nearest'}); else bt.focus(); }; storeCell(bt, r.store); tr.insertCell().append(bt);
     types.forEach((t) => ST_COLS.forEach(([k, , num]) => { const td = tr.insertCell(); const v = r[t] && r[t][k];
       if (num) { td.className = 'n'; td.textContent = egp(v); }
       else { td.className = 'l'; if (v) { const a = document.createElement('a'); a.href = r[t][k === 'minl' ? 'minu' : 'maxu']; a.target = '_blank'; a.rel = 'noopener'; a.textContent = v; td.append(a); } else td.textContent = '—'; } }));
-    return tr; }));
+    if (r.store !== PACK.store) return [tr];
+    const dtr = document.createElement('tr'); dtr.className = 'pkrow'; const dc = dtr.insertCell(); dc.className = 'pkcell'; dc.colSpan = 1 + types.length * ST_COLS.length;
+    const inner = document.createElement('div'); inner.className = 'pkin'; inner.id = 'packs'; inner.style.width = Math.max(320, tb.closest('.tw').clientWidth) + 'px'; dc.append(inner);
+    return [tr, dtr]; }));
 }
 DRAW.st = drawStores;
 const STD = {Fresh: [125, 250, 500, 750, 1000], Frozen: [350, 400, 500, 1000]};
@@ -274,7 +277,7 @@ const packPanel = (el, st, form, rs, mark, onClose) => {
   });
 };
 const PACK = {store: ''};
-function drawPacks() { const form = document.getElementById('stform').value;
+function drawPacks() { if (!document.getElementById('packs')) return; const form = document.getElementById('stform').value;
   const rs = LISTINGS.filter((r) => r.store === PACK.store && r.form === form && r.in_stock && r.grams).map((r) => ({...r, g: Math.round(r.grams), p: r.price, label: r.name + (r.brand && !r.brand.startsWith('Unbranded') && !r.name.includes(r.brand) ? ' (' + r.brand + ')' : '')}));
   packPanel(document.getElementById('packs'), PACK.store, form, rs, (r, txt) => txt, () => { PACK.store = ''; drawStores(); drawPacks(); }); }
 document.getElementById('stform').addEventListener('change', () => { drawStores(); drawPacks(); });
